@@ -118,17 +118,17 @@ window.PORTFOLIO = {
       ]
     },
     {
-      name: 'KATRIBO', kind: 'Website + admin · coffee shop', layout: 'desktop', path: 'katribo', status: 'Working demo · not launched', statusShort: 'Working demo',
+      name: 'KATRIBO', kind: 'Website + admin · coffee shop', layout: 'desktop', path: 'katribo', status: 'Live · test-mode payments', statusShort: 'Live demo',
       facts: [["8", "pages"], ["23", "menu items"], ["3", "staff roles"]],
       desc: "A personal concept project: a website and admin dashboard I designed for KATRIBO Slow Coffee Bar in Patikul, Sulu. It lets customers order ahead for pickup while staff run the menu and orders.",
       features: [
         "Menu with filters, drink sizes, add-ons and pickup ordering",
-        "Every price is recalculated on the server, so orders can't be changed in the browser",
+        "GCash and card payments through Xendit, verified on the server before an order counts as paid; prices are recalculated so they can't be changed in the browser",
         "Admin dashboard: sales, order workflow, prep slips, and owner, manager and staff roles"
       ],
-      tags: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'PHP', 'MySQL'],
+      tags: ['React', 'TypeScript', 'Tailwind CSS', 'Node.js', 'PHP', 'MySQL', 'Xendit'],
       github: 'https://github.com/mukraminansao/Katribo',
-      live: 'https://katribo-demo.onrender.com', liveNote: "Personal project, not commissioned by or affiliated with the shop. Checkout is a demo: orders are checked on the server but never charged or sent.",
+      live: 'https://katribo-ansao.infinityfreeapp.com', liveNote: "Personal project, not commissioned by or affiliated with the shop. Payments run in Xendit test mode: no real money is charged. Card: 4000 0000 0000 1091, any future date, CVN 123, code 1234. GCash: press 'Proceed to Pay' on the test page.",
       preview: 'assets/video/katribo.mp4',
       ad: 'assets/video/katribo-ad.mp4', adPoster: 'assets/img/kt_ad-poster.jpg',
       learned: "Never trust prices from the browser, and use version checks so two staff can't overwrite each other's changes.",
