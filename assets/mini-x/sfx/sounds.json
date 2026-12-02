@@ -17,5 +17,10 @@
   "chibakuBoom": "chibaku-explosion.mp3",
   "odamaVoice": "odama-rasengan.mp3",
   "shurikenVoice": "rasenshuriken-voice.mp3",
-  "shuriken": "rasenshuriken.mp3"
+  "shuriken": "rasenshuriken.mp3",
+  "kirin": "kirin.mp3",
+  "bunshin": "kage-bunshin.mp3",
+  "cloneSummon": "clone-summon.mp3",
+  "clonePop": "clone-pop.mp3",
+  "atomic": "i-am-atomic.mp3"
 }

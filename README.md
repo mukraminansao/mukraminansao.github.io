@@ -94,8 +94,19 @@ Other skills: Katon: Goukakyuu no Jutsu (hand seals, a deep breath, then a fireb
 and a Kamehameha fired into a virus' back after teleporting behind it. A dodged lunge carries on past its target instead of pulling back.
 Chibaku Tensei: when a crowd closes in on him (or when he feels like it) he throws a gravity core into the middle of the viruses,
 drags them into a sphere of rock that crushes them, and the sphere bursts after a few seconds; he either waits for it, Kamehamehas it from where he is, or teleports to the far side of the screen and Kamehamehas it from there, which sets it off early and much harder.
-Up to 5 viruses (plus one boss) can be on screen at once, and Mini-X has 30 health so he can hold out against a full crowd. Kills in quick succession trigger a DOUBLE KILL / TRIPLE KILL / ULTRA KILL / RAMPAGE announcer (sound + banner).
+Up to 5 viruses (plus one boss) can be on screen at once, and Mini-X has 24 health. His defenses have reaction and recovery gaps, and casting no longer makes him continuously invulnerable. Kills in quick succession trigger a DOUBLE KILL / TRIPLE KILL / ULTRA KILL / RAMPAGE announcer (sound + banner).
 Click Mini-X to ask about Mukramin. Open the **MINI-X** menu on the right to chat, hide the character, adjust battles or motion, or enable sound effects.
+
+Mini-X displays skill captions with his original casting and attack sounds.
+Non-skill greetings, reactions and comeback dialogue have been removed.
+Kirin bites and electrifies its target and nearby foes. Kage Bunshin summons one
+weaker physical decoy. I Am Atomic is an emergency ultimate, limited to one use
+per battle and a three-minute cooldown across fights. It uses a fast circular
+energy absorption, then spreads solid purple light with crumbling debris while
+the visible page turns black and white beneath the energy.
+Enemies at roughly their last 22% HP are finished with basic palm shots. New skills also consider burn/crush damage and shots already in flight, including after a teleport or swap. Bosses no longer require a full-power skill to remove their final HP. An interrupted cast stops its existing audio; the original sound assets and healthy-target cast timings are preserved.
+Rasengan holds spinning contact and drives the enemy a short distance before release. Chidori anchors the palm at the near surface while lightning pierces the core, keeps Mini-X's torso outside the enemy, and visibly withdraws without a generic knockback. Review both moves in `mini-x-3d/review/contact-preview.html`.
+Kirin raises Mini-X's right hand, gathers dark storm clouds, reveals a red-eyed cyan 3D lightning dragon, then sends it down into the enemy. Fast revolving discharges, traveling charges and streaming facial contours form the dragon; its solid skin is hidden and its muzzle faces the locked enemy. At impact, Kirin clamps its jaws around the primary enemy and delivers a 1.10 s electric bite with an anchored shock reaction. Enemy attacks cannot damage or stagger Mini-X while Kirin is active. It uses the supplied `kirin.mp3` unchanged, with a reveal at 3.25 s and impact near 6.08 s. It is a rare move for healthy bosses or crowds, has a 38–45 s cooldown, and keeps the low-HP/basic-finisher rule. The review page offers animated 3D and 2D lightning versions, a moving enemy, a continuous reveal hold and a heavy-hit check; enable **Original skill sounds** for the full sequence. The earlier anatomy study remains available in `assets/mini-x/kirin.glb`.
 
 - Runtime: `js/mini-x/mini-x.js`, `css/mini-x.css`, models in `assets/mini-x/`
 - Source, Blender files, review renders, status and rebuild steps: `mini-x-3d/README.md`
