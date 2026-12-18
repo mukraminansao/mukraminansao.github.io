@@ -14,3 +14,6 @@ worker/
 
 # editable CV source: only the PDF is published
 assets/Mukramin_Ansao_CV.docx
+
+# local Claude Code settings (dev server config), not part of the site
+.claude/

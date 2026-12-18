@@ -44,7 +44,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var el = document.activeElement;
     if (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable)) return;
-    if (!term.hidden || !lb.hidden || document.body.classList.contains('menu-open')) return;
+    // shortcuts are off while a panel is open on top of the page (terminal, viewer, ad video, menu)
+    if (!term.hidden || !lb.hidden || (adm && !adm.hidden) || document.body.classList.contains('menu-open')) return;
     if (e.key === 'Escape') { closeKeys(); return; }
     if (e.key === '?') { e.preventDefault(); keysBox && keysBox.hidden ? openKeys() : closeKeys(); return; }
     var n = parseInt(e.key, 10);

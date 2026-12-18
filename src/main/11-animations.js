@@ -1,5 +1,5 @@
-  /* ---------------- no-animation path ---------------- */
-  var lenis = null;
+  /* ---------------- scroll progress bars + section restore (run with or without animations) ---------------- */
+  var lenis = null; // the Lenis smooth scroller, created below only when animations are on
   var loader = $('.loader');
   /* One scroll value drives the sidebar and the interactive right-edge bar.
      Keep this outside the animation branch so reduced motion works too. */
@@ -106,6 +106,8 @@
   if (document.readyState === 'complete') scheduleSectionRestoration();
   else window.addEventListener('load', scheduleSectionRestoration, { once: true });
   window.addEventListener('popstate', restoreSectionFromHash);
+
+  // Reduced motion or no GSAP: stop here and show the page as it is.
   if (!animate) {
     if (loader) loader.remove();
     return;
@@ -186,8 +188,7 @@
   gsap.set('.nav, .rail', { opacity: 0 });
   gsap.set('.lineart path', { strokeDasharray: 1400, strokeDashoffset: 1400 });
 
-  /* ---------- loader → hero intro ---------- */
-  var count = { v: 0 }, countEl = $('[data-count]');
+  /* ---------- hero intro (the loader just fades out; there is no boot screen) ---------- */
   var intro = gsap.timeline({ paused: true });
   intro
     .to('.lineart path', { strokeDashoffset: 0, duration: 1.8, ease: 'power2.inOut', stagger: 0.03, clearProps: 'strokeDasharray,strokeDashoffset' }, 0)
@@ -203,21 +204,11 @@
       var h = $('[data-decode]'); if (h) scramble(h, h.getAttribute('data-decode'), 1.1);
     }, 1.15);
 
-  var seen = true; // no boot screen: the hero intro starts straight away
-  if (seen) {
-    gsap.to(loader, { opacity: 0, duration: 0.35, onComplete: function () { loader.remove(); } });
+  if (loader) {
     loader.style.animation = 'none';
-    intro.play(0.1);
+    gsap.to(loader, { opacity: 0, duration: 0.35, onComplete: function () { loader.remove(); } });
   }
-  var boot = seen ? gsap.timeline({ paused: true }) : gsap.timeline({ onComplete: function () { loader.remove(); } });
-  boot
-    .to('[data-line]', { opacity: 1, duration: 0.01, stagger: 0.2 }, 0.05)
-    .to('.loader__bar span', { width: '100%', duration: 0.55, ease: 'power2.inOut' }, 0)
-    .to(count, { v: 100, duration: 0.55, ease: 'power2.inOut', onUpdate: function () { countEl.textContent = ('00' + Math.round(count.v)).slice(-3); } }, 0)
-    .to('.loader__inner', { opacity: 0, y: -10, duration: 0.2 }, 0.6)
-    .to(loader, { clipPath: 'inset(0 0 100% 0)', duration: 0.55, ease: 'expo.inOut' }, 0.65)
-    .add(function () { intro.play(); }, 0.75);
-  loader.style.animation = 'none';
+  intro.play(0.1);
 
   /* ---------- hero parallax on scroll (set up once the intro has finished) ---------- */
   intro.eventCallback('onComplete', function () {
@@ -227,9 +218,7 @@
     gsap.fromTo('.hero__copy, .hero__hud', { opacity: 1, y: 0 }, { opacity: 0, y: -40, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '.hero', start: '20% top', end: '60% top', scrub: true } });
   });
 
-  // Both edge progress bars are updated together by the shared scroll control.
-
   // Interior sections use normal document flow and stay visible immediately.
   // Keep Home animation above; hidden project panels must not receive reveal states.
   window.addEventListener('load', function () { ST.refresh(); });
-})();
+})(); // end of the main script (opened in 00-start.js). Code below runs even when animations are off.

@@ -20,7 +20,8 @@
     var tEl = $('[data-localtime]'), cEl = $('[data-lastcommit]');
     if (tEl) {
       var tick = function () {
-        try { tEl.textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date()) + ' in Pasig'; } catch (e) {}
+        var time = manilaTime();
+        if (time) tEl.textContent = time + ' in Pasig';
       };
       tick(); setInterval(tick, 30000);
     }

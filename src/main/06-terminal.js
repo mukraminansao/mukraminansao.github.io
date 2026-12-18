@@ -25,8 +25,15 @@
   function runCmd(raw) {
     var cmd = raw.trim().toLowerCase(); if (!cmd) return;
     tprint('<span class="term__prompt">guest@mukramin.dev:~$</span> ' + esc(raw));
-    if (cmd.indexOf('goto ') === 0) { var t = $('#' + cmd.slice(5).trim()); if (t) { closeTerm(); t.scrollIntoView({ behavior: 'smooth' }); } else tprint('no such section', 'term__err'); return; }
-    (CMDS[cmd] || function () { tprint('command not found: ' + esc(cmd) + ' — try <b>help</b>', 'term__err'); })();
+    if (cmd.indexOf('goto ') === 0) {
+      // getElementById (not a CSS selector) so input like "goto 1abc" can't throw
+      var target = document.getElementById(cmd.slice(5).trim());
+      if (target) { closeTerm(); target.scrollIntoView({ behavior: 'smooth' }); } else tprint('no such section', 'term__err');
+      return;
+    }
+    // own properties only, so names like "constructor" or "__proto__" are reported as unknown
+    if (Object.prototype.hasOwnProperty.call(CMDS, cmd)) CMDS[cmd]();
+    else tprint('command not found: ' + esc(cmd) + ' — try <b>help</b>', 'term__err');
   }
   function openTerm() {
     SFX.play('open');

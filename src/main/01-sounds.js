@@ -1,10 +1,10 @@
-  /* ---------------- interface sounds (always on, made in the browser: no audio files) ---------------- */
+  /* ---------------- interface sounds (synthesized in the browser: no audio files) ----------------
+     Browsers only allow sound after the visitor's first click, tap or key press (hover and scroll don't count),
+     so the audio engine starts on that first interaction and every sound after it plays, hover included. */
   var SFX = (function () {
-    var ctx = null, out = null, echo = null, on = false, last = {}, armed = false;
-    // browsers only allow sound after the visitor's first click, tap or key press (hover and scroll don't count),
-    // so the audio engine starts on that first interaction and every sound after it plays, hover included
-    // sounds are switched off site-wide (a calm, quiet site); set this to true to bring them back
-    on = false;
+    // Sounds are switched off site-wide (a calm, quiet site). Set SOUNDS_ON to true to bring them back.
+    var SOUNDS_ON = false;
+    var ctx = null, out = null, echo = null, on = SOUNDS_ON, last = {}, armed = false;
     var arm = function () { armed = true; };
     ['pointerdown', 'keydown', 'touchend'].forEach(function (t) { window.addEventListener(t, arm, { capture: true, passive: true }); });
     function init() {
@@ -106,6 +106,7 @@
     return { play: play, set: set, isOn: function () { return on; } };
   })();
 
+  /* ---------------- visitor preferences and available libraries ---------------- */
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var hasGsap = !!(window.gsap && window.ScrollTrigger);

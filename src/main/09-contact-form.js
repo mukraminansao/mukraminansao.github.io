@@ -75,7 +75,8 @@
   (function () {
     var el = $('[data-contact-time]'); if (!el) return;
     var tick = function () {
-      try { el.textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date()) + ' · UTC+8'; } catch (e) {}
+      var time = manilaTime();
+      if (time) el.textContent = time + ' · UTC+8';
     };
     tick(); setInterval(tick, 30000);
   })();

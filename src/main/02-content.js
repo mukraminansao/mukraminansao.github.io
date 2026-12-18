@@ -26,35 +26,19 @@
   // Skills: four cards in a 2 x 2 grid + the security card
   var SHIELD = '<path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>';
   var drawable = function (svg) { return svg.replace(/<(rect|path|ellipse|circle)\b/g, '<$1 pathLength="100"'); };
-  var html = '<div class="bento__grid">' + D.skills.map(function (s, i) {
+  var skillsHtml = '<div class="bento__grid">' + D.skills.map(function (s, i) {
     return '<article class="sk" data-card style="--i:' + i + '">' +
       '<div class="sk__top"><span class="sk__ico"><svg viewBox="0 0 24 24" aria-hidden="true">' + drawable(ICONS[s.icon] || ICONS.front) + '</svg></span><span class="sk__num" aria-hidden="true">' + pad(i + 1) + '</span></div>' +
       '<h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p>' + (s.tags && s.tags.length ? '<div class="sk__foot">' + tags(s.tags) + '</div>' : '') + '</article>';
   }).join('') + '</div>';
-  if (D.security) html += '<article class="sk sk--sec" data-card style="--i:' + D.skills.length + '"><span class="sk__scan" aria-hidden="true"></span>' +
+  if (D.security) skillsHtml += '<article class="sk sk--sec" data-card style="--i:' + D.skills.length + '"><span class="sk__scan" aria-hidden="true"></span>' +
     '<div class="sk__top"><span class="sk__ico sk__ico--lg"><i class="sk__pulse"></i><i class="sk__pulse"></i><svg viewBox="0 0 24 24" aria-hidden="true">' + drawable(SHIELD) + '</svg></span><span class="sk__badge">EDGE</span></div>' +
     '<h3>' + esc(D.security.title) + '</h3>' + (D.security.text ? '<p>' + esc(D.security.text) + '</p>' : '') +
     '<ul class="sk__checks">' + D.security.points.map(function (x, j) { return '<li style="--j:' + j + '">' + esc(x) + '</li>'; }).join('') + '</ul></article>';
-  $('[data-skills]').innerHTML = html;
-  (function () {
-    var bento = $('[data-skills]');
-    // cards rise in one after another, icons draw themselves, the security checks slide in
-    if (!reduced && 'IntersectionObserver' in window) {
-      bento.classList.add('will-reveal');
-      var skio = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { bento.classList.add('is-in'); skio.disconnect(); }
-      }, { threshold: 0.12 });
-      skio.observe(bento);
-    }
-    // a soft light follows the mouse across each card and its border
-    if (finePointer) $$('.sk', bento).forEach(function (c) {
-      c.addEventListener('pointermove', function (e) {
-        var r = c.getBoundingClientRect();
-        c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        c.style.setProperty('--my', (e.clientY - r.top) + 'px');
-      });
-    });
-  })();
+  var skillsEl = $('[data-skills]');
+  skillsEl.innerHTML = skillsHtml;
+  revealOnce(skillsEl);             // cards rise in one after another, icons draw themselves, the security checks slide in
+  followPointer($$('.sk', skillsEl));
 
   // Now list
   var nowEl = $('[data-now]');
@@ -86,25 +70,11 @@
       '<ul>' + all.map(function (x, k) { return '<li' + (x.fam ? ' class="is-fam"' : '') + ' style="--k:' + k + '">' + esc(x.t) + '</li>'; }).join('') + '</ul></div>';
   }).join('') + (groups.some(function (g) { return g.familiar && g.familiar.length; })
     ? '<p class="stack__legend"><span><i></i>Used in my projects</span><span><i class="is-fam"></i>Familiar / from training</span></p>' : '');
-  (function () {
-    var stack = $('.stack');
-    if (!stack) return;
-    // cards rise in, tool chips appear one by one, then the icons start moving
-    if (!reduced && 'IntersectionObserver' in window) {
-      stack.classList.add('will-reveal');
-      var tkio = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { stack.classList.add('is-in'); tkio.disconnect(); }
-      }, { threshold: 0.12 });
-      tkio.observe(stack);
-    }
-    if (finePointer) $$('.tk', stack).forEach(function (c) {
-      c.addEventListener('pointermove', function (e) {
-        var r = c.getBoundingClientRect();
-        c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        c.style.setProperty('--my', (e.clientY - r.top) + 'px');
-      });
-    });
-  })();
+  var stackEl = $('.stack');
+  if (stackEl) {
+    revealOnce(stackEl);            // cards rise in, tool chips appear one by one, then the icons start moving
+    followPointer($$('.tk', stackEl));
+  }
 
   // Live preview clip markup (the video loads only when its project nears the screen)
   var previewHtml = function (p) {
@@ -200,7 +170,7 @@
     projectTabs.forEach(function (b, i) {
       b.addEventListener('click', function () { selectProject(i); scrollToProject(i); });
       b.addEventListener('keydown', function (e) {
-        var next = e.key === 'ArrowRight' ? (i + 1) % projectTabs.length : e.key === 'ArrowLeft' ? (i + projectTabs.length - 1) % projectTabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? projectTabs.length - 1 : -1;
+        var next = rovingIndex(e.key, i, projectTabs.length);
         if (next < 0) return;
         e.preventDefault(); selectProject(next); projectTabs[next].focus();
       });
@@ -241,7 +211,7 @@
       t.tabIndex = i === 0 ? 0 : -1;
       t.addEventListener('click', function () { thumbs.forEach(function (b) { b.tabIndex = b === t ? 0 : -1; }); });
       t.addEventListener('keydown', function (e) {
-        var j = e.key === 'ArrowRight' ? (i + 1) % thumbs.length : e.key === 'ArrowLeft' ? (i + thumbs.length - 1) % thumbs.length : e.key === 'Home' ? 0 : e.key === 'End' ? thumbs.length - 1 : -1;
+        var j = rovingIndex(e.key, i, thumbs.length);
         if (j < 0) return;
         e.preventDefault(); thumbs[j].click(); thumbs[j].focus();
       });

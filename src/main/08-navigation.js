@@ -46,8 +46,7 @@
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     menu.classList.toggle('is-open', open);
     menu.setAttribute('aria-hidden', !open);
-    document.body.style.overflow = open ? 'hidden' : '';
-    if (lenis) open ? lenis.stop() : lenis.start();
+    lockPage(open);
     if (open) $('.menu__links a', menu).focus(); else burger.focus();
   };
   burger.addEventListener('click', function () { setMenu(burger.getAttribute('aria-expanded') !== 'true'); });
@@ -55,9 +54,8 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.classList.contains('is-open')) setMenu(false); });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab' || !menu.classList.contains('is-open')) return;
-    var links = $$('a', menu), last = links[links.length - 1];
-    if (e.shiftKey && document.activeElement === burger) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); burger.focus(); }
+    var links = $$('a', menu);
+    wrapFocus(e, burger, links[links.length - 1]);   // the menu's focus loop runs from the burger button to its last link
   });
   var onScrollNav = function () { nav.classList.toggle('is-scrolled', window.scrollY > 40); };
   window.addEventListener('scroll', onScrollNav, { passive: true }); onScrollNav();

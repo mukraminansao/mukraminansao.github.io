@@ -19,12 +19,15 @@
   var GREETING = 'Hi, I’m Mini-X! Ask me about Mukramin’s projects, skills, education, or how to reach him.';
   var KEY = 'mk-chat';
 
-  var history = [];
-  try { history = JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { history = []; }
+  // The conversation so far, kept for this browser tab only. Anything unexpected in storage is ignored.
+  var messages = [];
+  try { messages = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) { messages = []; }
+  if (!Array.isArray(messages)) messages = [];
+  messages = messages.filter(function (m) { return m && typeof m.content === 'string'; });
   var busy = false, current = null;      // current = the question being answered (null when idle)
 
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(history.slice(-16))); } catch (e) {} };
+  var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(messages.slice(-16))); } catch (e) {} };
 
   /* Answers built from the portfolio data already on the page (js/data.js).
      Used whenever the live assistant can't be reached, so a visitor always gets a real answer. */
@@ -36,13 +39,13 @@
       return query.includes(' ' + p.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ');
     });
     if (project) {
-      return '**' + project.name + '** · ' + project.kind + '\n' + project.desc + '\nBuilt with ' + project.tags.join(', ') + '.';
+      return '**' + project.name + '** · ' + project.kind + '\n' + project.desc + ((project.tags || []).length ? '\nBuilt with ' + project.tags.join(', ') + '.' : '');
     }
     if (has(/\b(remote|availability|available|hire|hiring|freelance|hybrid|on site|onsite|start)\b/) && D.availability) {
       return '**Availability**\n' + D.availability + '.' + (C.email ? '\nYou can reach Mukramin at ' + C.email + '.' : '');
     }
     if (has(/\b(tech stack|stack|skills?|tools?|technologies|frameworks?|programming)\b/) && D.toolkitGroups) {
-      return D.toolkitGroups.filter(function (group) { return group.items.length; }).map(function (group) {
+      return D.toolkitGroups.filter(function (group) { return (group.items || []).length; }).map(function (group) {
         return '- **' + group.name + '**: ' + group.items.join(', ');
       }).join('\n');
     }
@@ -142,7 +145,7 @@
   }
   function renderChips() {
     chips.innerHTML = '';
-    if (history.length) { chips.hidden = true; return; }
+    if (messages.length) { chips.hidden = true; return; }
     chips.hidden = false;
     SUGGESTIONS.forEach(function (q) {
       var b = document.createElement('button');
@@ -154,7 +157,7 @@
   function renderAll() {
     log.innerHTML = '';
     bubble('bot', format(GREETING));
-    history.forEach(function (m) { bubble(m.role === 'user' ? 'user' : 'bot', m.role === 'user' ? '<p>' + esc(m.content) + '</p>' : format(m.content)); });
+    messages.forEach(function (m) { bubble(m.role === 'user' ? 'user' : 'bot', m.role === 'user' ? '<p>' + esc(m.content) + '</p>' : format(m.content)); });
     renderChips();
   }
 
@@ -184,7 +187,7 @@
   root.querySelector('[data-chat-reset]').addEventListener('click', function () {
     var active = current; current = null;
     if (active && active.ctrl) active.ctrl.abort();
-    history = []; save(); setBusy(false); renderAll(); input.focus();
+    messages = []; save(); setBusy(false); renderAll(); input.focus();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root.classList.contains('is-open')) close(); });
 
@@ -208,7 +211,7 @@
       var r = await fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.slice(-8) }),
+        body: JSON.stringify({ messages: messages.slice(-8) }),
         signal: request.signal
       });
       var type = r.headers.get('Content-Type') || '';
@@ -247,7 +250,7 @@
     q = String(q || '').trim();
     if (!q || busy) return;
     input.value = ''; input.style.height = 'auto';
-    history.push({ role: 'user', content: q.slice(0, 600) }); save();
+    messages.push({ role: 'user', content: q.slice(0, 600) }); save();
     chips.hidden = true;
     bubble('user', '<p>' + esc(q) + '</p>');
     var out = bubble('bot', '<span class="aichat__typing" aria-label="Thinking"><i></i><i></i><i></i></span>', 'is-pending');
@@ -256,7 +259,7 @@
     current = job;
 
     function paint(value) { out.classList.remove('is-pending'); out.innerHTML = format(value); log.scrollTop = log.scrollHeight; }
-    function answer(value) { paint(value); history.push({ role: 'assistant', content: value }); save(); }
+    function answer(value) { paint(value); messages.push({ role: 'assistant', content: value }); save(); }
     try {
       var reply = '', why = null;
       if (location.protocol === 'file:') why = problem('local');

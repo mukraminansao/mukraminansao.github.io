@@ -5,20 +5,71 @@
    ========================================================= */
 (function () {
   'use strict';
+
+  /* ---------------- shared helpers (used by every part below) ---------------- */
   var D = window.PORTFOLIO;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
+  // Arrow keys / Home / End inside a row of tabs: returns the index to move to, or -1 for any other key.
+  function rovingIndex(key, i, count) {
+    if (key === 'ArrowRight') return (i + 1) % count;
+    if (key === 'ArrowLeft') return (i + count - 1) % count;
+    if (key === 'Home') return 0;
+    if (key === 'End') return count - 1;
+    return -1;
+  }
 
-  /* ---------------- interface sounds (always on, made in the browser: no audio files) ---------------- */
+  // Keeps Tab / Shift+Tab inside an open dialog by wrapping between its first and last control.
+  function wrapFocus(e, first, last) {
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // Freezes (or releases) page scrolling behind a modal: native scroll and the Lenis smooth scroller.
+  // `lenis` is declared in 11-animations.js; it is always set up before any modal can be opened.
+  function lockPage(locked) {
+    document.body.style.overflow = locked ? 'hidden' : '';
+    if (lenis) { if (locked) lenis.stop(); else lenis.start(); }
+  }
+
+  // Adds `is-in` to an element the first time it scrolls into view (CSS runs the entrance animation).
+  function revealOnce(el) {
+    if (!el || reduced || !('IntersectionObserver' in window)) return;
+    el.classList.add('will-reveal');
+    var observer = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) { el.classList.add('is-in'); observer.disconnect(); }
+    }, { threshold: 0.12 });
+    observer.observe(el);
+  }
+
+  // A soft light that follows the mouse across each card (read in CSS as --mx / --my).
+  function followPointer(cards) {
+    if (!finePointer) return;
+    cards.forEach(function (card) {
+      card.addEventListener('pointermove', function (e) {
+        var r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
+  }
+
+  // Current time in Pasig (Asia/Manila), e.g. "3:07 PM". Empty if the browser lacks time-zone support.
+  function manilaTime() {
+    try { return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date()); }
+    catch (e) { return ''; }
+  }
+
+  /* ---------------- interface sounds (synthesized in the browser: no audio files) ----------------
+     Browsers only allow sound after the visitor's first click, tap or key press (hover and scroll don't count),
+     so the audio engine starts on that first interaction and every sound after it plays, hover included. */
   var SFX = (function () {
-    var ctx = null, out = null, echo = null, on = false, last = {}, armed = false;
-    // browsers only allow sound after the visitor's first click, tap or key press (hover and scroll don't count),
-    // so the audio engine starts on that first interaction and every sound after it plays, hover included
-    // sounds are switched off site-wide (a calm, quiet site); set this to true to bring them back
-    on = false;
+    // Sounds are switched off site-wide (a calm, quiet site). Set SOUNDS_ON to true to bring them back.
+    var SOUNDS_ON = false;
+    var ctx = null, out = null, echo = null, on = SOUNDS_ON, last = {}, armed = false;
     var arm = function () { armed = true; };
     ['pointerdown', 'keydown', 'touchend'].forEach(function (t) { window.addEventListener(t, arm, { capture: true, passive: true }); });
     function init() {
@@ -120,6 +171,7 @@
     return { play: play, set: set, isOn: function () { return on; } };
   })();
 
+  /* ---------------- visitor preferences and available libraries ---------------- */
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var hasGsap = !!(window.gsap && window.ScrollTrigger);
@@ -153,35 +205,19 @@
   // Skills: four cards in a 2 x 2 grid + the security card
   var SHIELD = '<path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>';
   var drawable = function (svg) { return svg.replace(/<(rect|path|ellipse|circle)\b/g, '<$1 pathLength="100"'); };
-  var html = '<div class="bento__grid">' + D.skills.map(function (s, i) {
+  var skillsHtml = '<div class="bento__grid">' + D.skills.map(function (s, i) {
     return '<article class="sk" data-card style="--i:' + i + '">' +
       '<div class="sk__top"><span class="sk__ico"><svg viewBox="0 0 24 24" aria-hidden="true">' + drawable(ICONS[s.icon] || ICONS.front) + '</svg></span><span class="sk__num" aria-hidden="true">' + pad(i + 1) + '</span></div>' +
       '<h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p>' + (s.tags && s.tags.length ? '<div class="sk__foot">' + tags(s.tags) + '</div>' : '') + '</article>';
   }).join('') + '</div>';
-  if (D.security) html += '<article class="sk sk--sec" data-card style="--i:' + D.skills.length + '"><span class="sk__scan" aria-hidden="true"></span>' +
+  if (D.security) skillsHtml += '<article class="sk sk--sec" data-card style="--i:' + D.skills.length + '"><span class="sk__scan" aria-hidden="true"></span>' +
     '<div class="sk__top"><span class="sk__ico sk__ico--lg"><i class="sk__pulse"></i><i class="sk__pulse"></i><svg viewBox="0 0 24 24" aria-hidden="true">' + drawable(SHIELD) + '</svg></span><span class="sk__badge">EDGE</span></div>' +
     '<h3>' + esc(D.security.title) + '</h3>' + (D.security.text ? '<p>' + esc(D.security.text) + '</p>' : '') +
     '<ul class="sk__checks">' + D.security.points.map(function (x, j) { return '<li style="--j:' + j + '">' + esc(x) + '</li>'; }).join('') + '</ul></article>';
-  $('[data-skills]').innerHTML = html;
-  (function () {
-    var bento = $('[data-skills]');
-    // cards rise in one after another, icons draw themselves, the security checks slide in
-    if (!reduced && 'IntersectionObserver' in window) {
-      bento.classList.add('will-reveal');
-      var skio = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { bento.classList.add('is-in'); skio.disconnect(); }
-      }, { threshold: 0.12 });
-      skio.observe(bento);
-    }
-    // a soft light follows the mouse across each card and its border
-    if (finePointer) $$('.sk', bento).forEach(function (c) {
-      c.addEventListener('pointermove', function (e) {
-        var r = c.getBoundingClientRect();
-        c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        c.style.setProperty('--my', (e.clientY - r.top) + 'px');
-      });
-    });
-  })();
+  var skillsEl = $('[data-skills]');
+  skillsEl.innerHTML = skillsHtml;
+  revealOnce(skillsEl);             // cards rise in one after another, icons draw themselves, the security checks slide in
+  followPointer($$('.sk', skillsEl));
 
   // Now list
   var nowEl = $('[data-now]');
@@ -213,25 +249,11 @@
       '<ul>' + all.map(function (x, k) { return '<li' + (x.fam ? ' class="is-fam"' : '') + ' style="--k:' + k + '">' + esc(x.t) + '</li>'; }).join('') + '</ul></div>';
   }).join('') + (groups.some(function (g) { return g.familiar && g.familiar.length; })
     ? '<p class="stack__legend"><span><i></i>Used in my projects</span><span><i class="is-fam"></i>Familiar / from training</span></p>' : '');
-  (function () {
-    var stack = $('.stack');
-    if (!stack) return;
-    // cards rise in, tool chips appear one by one, then the icons start moving
-    if (!reduced && 'IntersectionObserver' in window) {
-      stack.classList.add('will-reveal');
-      var tkio = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { stack.classList.add('is-in'); tkio.disconnect(); }
-      }, { threshold: 0.12 });
-      tkio.observe(stack);
-    }
-    if (finePointer) $$('.tk', stack).forEach(function (c) {
-      c.addEventListener('pointermove', function (e) {
-        var r = c.getBoundingClientRect();
-        c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        c.style.setProperty('--my', (e.clientY - r.top) + 'px');
-      });
-    });
-  })();
+  var stackEl = $('.stack');
+  if (stackEl) {
+    revealOnce(stackEl);            // cards rise in, tool chips appear one by one, then the icons start moving
+    followPointer($$('.tk', stackEl));
+  }
 
   // Live preview clip markup (the video loads only when its project nears the screen)
   var previewHtml = function (p) {
@@ -327,7 +349,7 @@
     projectTabs.forEach(function (b, i) {
       b.addEventListener('click', function () { selectProject(i); scrollToProject(i); });
       b.addEventListener('keydown', function (e) {
-        var next = e.key === 'ArrowRight' ? (i + 1) % projectTabs.length : e.key === 'ArrowLeft' ? (i + projectTabs.length - 1) % projectTabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? projectTabs.length - 1 : -1;
+        var next = rovingIndex(e.key, i, projectTabs.length);
         if (next < 0) return;
         e.preventDefault(); selectProject(next); projectTabs[next].focus();
       });
@@ -368,7 +390,7 @@
       t.tabIndex = i === 0 ? 0 : -1;
       t.addEventListener('click', function () { thumbs.forEach(function (b) { b.tabIndex = b === t ? 0 : -1; }); });
       t.addEventListener('keydown', function (e) {
-        var j = e.key === 'ArrowRight' ? (i + 1) % thumbs.length : e.key === 'ArrowLeft' ? (i + thumbs.length - 1) % thumbs.length : e.key === 'Home' ? 0 : e.key === 'End' ? thumbs.length - 1 : -1;
+        var j = rovingIndex(e.key, i, thumbs.length);
         if (j < 0) return;
         e.preventDefault(); thumbs[j].click(); thumbs[j].focus();
       });
@@ -505,12 +527,12 @@
   }
   function openList(name, list, i, from) {
     lbState = { name: name, list: list, i: i, from: from }; lb.hidden = false; showShot(); SFX.play('open');
-    document.body.style.overflow = 'hidden'; if (lenis) lenis.stop();
+    lockPage(true);
     $('.lightbox__close', lb).focus();
   }
   function closeViewer() {
     SFX.play('close');
-    lb.hidden = true; document.body.style.overflow = ''; if (lenis) lenis.start();
+    lb.hidden = true; lockPage(false);
     if (lbState.from) lbState.from.focus();
   }
   function openViewer(p, i, from) { openList(D.projects[p].name, D.projects[p].shots, i, from); }
@@ -531,9 +553,10 @@
   lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('lightbox__fig')) closeViewer(); });
   document.addEventListener('keydown', function (e) {
     if (lb.hidden) return;
-    if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') { step(-1); SFX.play('shift'); } else if (e.key === 'ArrowRight') { step(1); SFX.play('shift'); }
-    else if (e.key === 'Tab') { var f = $$('button', lb), first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowLeft') { step(-1); SFX.play('shift'); }
+    else if (e.key === 'ArrowRight') { step(1); SFX.play('shift'); }
+    else if (e.key === 'Tab') { var buttons = $$('button', lb); wrapFocus(e, buttons[0], buttons[buttons.length - 1]); }
   });
 
   /* ---------------- project ad player ---------------- */
@@ -542,7 +565,7 @@
     var adVid = $('video', adm), adFrom = null;
     var closeAd = function () {
       if (adm.hidden) return;
-      SFX.play('close'); adVid.pause(); adm.hidden = true; document.body.style.overflow = ''; if (lenis) lenis.start();
+      SFX.play('close'); adVid.pause(); adm.hidden = true; lockPage(false);
       if (adFrom) adFrom.focus();
     };
     $$('[data-ad]').forEach(function (b) {
@@ -551,10 +574,10 @@
         $('.admodal__name', adm).textContent = p.name;
         if (adVid.getAttribute('src') !== p.ad) { adVid.setAttribute('src', p.ad); if (p.adPoster) adVid.setAttribute('poster', p.adPoster); }
         $$('[data-preview]').forEach(function (v) { v.pause(); });
-        adm.hidden = false; document.body.style.overflow = 'hidden'; if (lenis) lenis.stop(); SFX.play('open');
+        adm.hidden = false; lockPage(true); SFX.play('open');
         adVid.currentTime = 0; var pr = adVid.play(); if (pr && pr.catch) pr.catch(function () {});
         $('.admodal__close', adm).focus();
-        if (typeof track === 'function') track('project-ad', 'Watched project ad: ' + p.name);
+        track('project-ad', 'Watched project ad: ' + p.name);
       });
     });
     $('.admodal__close', adm).addEventListener('click', closeAd);
@@ -562,7 +585,7 @@
     document.addEventListener('keydown', function (e) {
       if (adm.hidden) return;
       if (e.key === 'Escape') closeAd();
-      else if (e.key === 'Tab') { var f = [$('.admodal__close', adm), adVid]; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[1].focus(); } else if (!e.shiftKey && document.activeElement === f[1]) { e.preventDefault(); f[0].focus(); } }
+      else if (e.key === 'Tab') wrapFocus(e, $('.admodal__close', adm), adVid);
     });
   }
 
@@ -588,7 +611,8 @@
     var tEl = $('[data-localtime]'), cEl = $('[data-lastcommit]');
     if (tEl) {
       var tick = function () {
-        try { tEl.textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date()) + ' in Pasig'; } catch (e) {}
+        var time = manilaTime();
+        if (time) tEl.textContent = time + ' in Pasig';
       };
       tick(); setInterval(tick, 30000);
     }
@@ -646,8 +670,15 @@
   function runCmd(raw) {
     var cmd = raw.trim().toLowerCase(); if (!cmd) return;
     tprint('<span class="term__prompt">guest@mukramin.dev:~$</span> ' + esc(raw));
-    if (cmd.indexOf('goto ') === 0) { var t = $('#' + cmd.slice(5).trim()); if (t) { closeTerm(); t.scrollIntoView({ behavior: 'smooth' }); } else tprint('no such section', 'term__err'); return; }
-    (CMDS[cmd] || function () { tprint('command not found: ' + esc(cmd) + ' — try <b>help</b>', 'term__err'); })();
+    if (cmd.indexOf('goto ') === 0) {
+      // getElementById (not a CSS selector) so input like "goto 1abc" can't throw
+      var target = document.getElementById(cmd.slice(5).trim());
+      if (target) { closeTerm(); target.scrollIntoView({ behavior: 'smooth' }); } else tprint('no such section', 'term__err');
+      return;
+    }
+    // own properties only, so names like "constructor" or "__proto__" are reported as unknown
+    if (Object.prototype.hasOwnProperty.call(CMDS, cmd)) CMDS[cmd]();
+    else tprint('command not found: ' + esc(cmd) + ' — try <b>help</b>', 'term__err');
   }
   function openTerm() {
     SFX.play('open');
@@ -768,7 +799,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var el = document.activeElement;
     if (el && (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.isContentEditable)) return;
-    if (!term.hidden || !lb.hidden || document.body.classList.contains('menu-open')) return;
+    // shortcuts are off while a panel is open on top of the page (terminal, viewer, ad video, menu)
+    if (!term.hidden || !lb.hidden || (adm && !adm.hidden) || document.body.classList.contains('menu-open')) return;
     if (e.key === 'Escape') { closeKeys(); return; }
     if (e.key === '?') { e.preventDefault(); keysBox && keysBox.hidden ? openKeys() : closeKeys(); return; }
     var n = parseInt(e.key, 10);
@@ -831,8 +863,7 @@
     burger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
     menu.classList.toggle('is-open', open);
     menu.setAttribute('aria-hidden', !open);
-    document.body.style.overflow = open ? 'hidden' : '';
-    if (lenis) open ? lenis.stop() : lenis.start();
+    lockPage(open);
     if (open) $('.menu__links a', menu).focus(); else burger.focus();
   };
   burger.addEventListener('click', function () { setMenu(burger.getAttribute('aria-expanded') !== 'true'); });
@@ -840,9 +871,8 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.classList.contains('is-open')) setMenu(false); });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab' || !menu.classList.contains('is-open')) return;
-    var links = $$('a', menu), last = links[links.length - 1];
-    if (e.shiftKey && document.activeElement === burger) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); burger.focus(); }
+    var links = $$('a', menu);
+    wrapFocus(e, burger, links[links.length - 1]);   // the menu's focus loop runs from the burger button to its last link
   });
   var onScrollNav = function () { nav.classList.toggle('is-scrolled', window.scrollY > 40); };
   window.addEventListener('scroll', onScrollNav, { passive: true }); onScrollNav();
@@ -973,7 +1003,8 @@
   (function () {
     var el = $('[data-contact-time]'); if (!el) return;
     var tick = function () {
-      try { el.textContent = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date()) + ' · UTC+8'; } catch (e) {}
+      var time = manilaTime();
+      if (time) el.textContent = time + ' · UTC+8';
     };
     tick(); setInterval(tick, 30000);
   })();
@@ -1038,8 +1069,8 @@
     document.addEventListener('error', function (e) { if (e.target.tagName === 'IMG') done(e.target); }, true);
   })();
 
-  /* ---------------- no-animation path ---------------- */
-  var lenis = null;
+  /* ---------------- scroll progress bars + section restore (run with or without animations) ---------------- */
+  var lenis = null; // the Lenis smooth scroller, created below only when animations are on
   var loader = $('.loader');
   /* One scroll value drives the sidebar and the interactive right-edge bar.
      Keep this outside the animation branch so reduced motion works too. */
@@ -1146,6 +1177,8 @@
   if (document.readyState === 'complete') scheduleSectionRestoration();
   else window.addEventListener('load', scheduleSectionRestoration, { once: true });
   window.addEventListener('popstate', restoreSectionFromHash);
+
+  // Reduced motion or no GSAP: stop here and show the page as it is.
   if (!animate) {
     if (loader) loader.remove();
     return;
@@ -1226,8 +1259,7 @@
   gsap.set('.nav, .rail', { opacity: 0 });
   gsap.set('.lineart path', { strokeDasharray: 1400, strokeDashoffset: 1400 });
 
-  /* ---------- loader → hero intro ---------- */
-  var count = { v: 0 }, countEl = $('[data-count]');
+  /* ---------- hero intro (the loader just fades out; there is no boot screen) ---------- */
   var intro = gsap.timeline({ paused: true });
   intro
     .to('.lineart path', { strokeDashoffset: 0, duration: 1.8, ease: 'power2.inOut', stagger: 0.03, clearProps: 'strokeDasharray,strokeDashoffset' }, 0)
@@ -1243,21 +1275,11 @@
       var h = $('[data-decode]'); if (h) scramble(h, h.getAttribute('data-decode'), 1.1);
     }, 1.15);
 
-  var seen = true; // no boot screen: the hero intro starts straight away
-  if (seen) {
-    gsap.to(loader, { opacity: 0, duration: 0.35, onComplete: function () { loader.remove(); } });
+  if (loader) {
     loader.style.animation = 'none';
-    intro.play(0.1);
+    gsap.to(loader, { opacity: 0, duration: 0.35, onComplete: function () { loader.remove(); } });
   }
-  var boot = seen ? gsap.timeline({ paused: true }) : gsap.timeline({ onComplete: function () { loader.remove(); } });
-  boot
-    .to('[data-line]', { opacity: 1, duration: 0.01, stagger: 0.2 }, 0.05)
-    .to('.loader__bar span', { width: '100%', duration: 0.55, ease: 'power2.inOut' }, 0)
-    .to(count, { v: 100, duration: 0.55, ease: 'power2.inOut', onUpdate: function () { countEl.textContent = ('00' + Math.round(count.v)).slice(-3); } }, 0)
-    .to('.loader__inner', { opacity: 0, y: -10, duration: 0.2 }, 0.6)
-    .to(loader, { clipPath: 'inset(0 0 100% 0)', duration: 0.55, ease: 'expo.inOut' }, 0.65)
-    .add(function () { intro.play(); }, 0.75);
-  loader.style.animation = 'none';
+  intro.play(0.1);
 
   /* ---------- hero parallax on scroll (set up once the intro has finished) ---------- */
   intro.eventCallback('onComplete', function () {
@@ -1267,12 +1289,10 @@
     gsap.fromTo('.hero__copy, .hero__hud', { opacity: 1, y: 0 }, { opacity: 0, y: -40, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '.hero', start: '20% top', end: '60% top', scrub: true } });
   });
 
-  // Both edge progress bars are updated together by the shared scroll control.
-
   // Interior sections use normal document flow and stay visible immediately.
   // Keep Home animation above; hidden project panels must not receive reveal states.
   window.addEventListener('load', function () { ST.refresh(); });
-})();
+})(); // end of the main script (opened in 00-start.js). Code below runs even when animations are off.
 
 /* Hide the floating MINI-X pill while the hero is on screen (see css/mini-x.css: body.at-hero).
    Plain scroll/resize check (no IntersectionObserver) so it also works in background tabs and older browsers. */

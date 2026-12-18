@@ -9,12 +9,12 @@
   }
   function openList(name, list, i, from) {
     lbState = { name: name, list: list, i: i, from: from }; lb.hidden = false; showShot(); SFX.play('open');
-    document.body.style.overflow = 'hidden'; if (lenis) lenis.stop();
+    lockPage(true);
     $('.lightbox__close', lb).focus();
   }
   function closeViewer() {
     SFX.play('close');
-    lb.hidden = true; document.body.style.overflow = ''; if (lenis) lenis.start();
+    lb.hidden = true; lockPage(false);
     if (lbState.from) lbState.from.focus();
   }
   function openViewer(p, i, from) { openList(D.projects[p].name, D.projects[p].shots, i, from); }
@@ -35,9 +35,10 @@
   lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('lightbox__fig')) closeViewer(); });
   document.addEventListener('keydown', function (e) {
     if (lb.hidden) return;
-    if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') { step(-1); SFX.play('shift'); } else if (e.key === 'ArrowRight') { step(1); SFX.play('shift'); }
-    else if (e.key === 'Tab') { var f = $$('button', lb), first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowLeft') { step(-1); SFX.play('shift'); }
+    else if (e.key === 'ArrowRight') { step(1); SFX.play('shift'); }
+    else if (e.key === 'Tab') { var buttons = $$('button', lb); wrapFocus(e, buttons[0], buttons[buttons.length - 1]); }
   });
 
   /* ---------------- project ad player ---------------- */
@@ -46,7 +47,7 @@
     var adVid = $('video', adm), adFrom = null;
     var closeAd = function () {
       if (adm.hidden) return;
-      SFX.play('close'); adVid.pause(); adm.hidden = true; document.body.style.overflow = ''; if (lenis) lenis.start();
+      SFX.play('close'); adVid.pause(); adm.hidden = true; lockPage(false);
       if (adFrom) adFrom.focus();
     };
     $$('[data-ad]').forEach(function (b) {
@@ -55,10 +56,10 @@
         $('.admodal__name', adm).textContent = p.name;
         if (adVid.getAttribute('src') !== p.ad) { adVid.setAttribute('src', p.ad); if (p.adPoster) adVid.setAttribute('poster', p.adPoster); }
         $$('[data-preview]').forEach(function (v) { v.pause(); });
-        adm.hidden = false; document.body.style.overflow = 'hidden'; if (lenis) lenis.stop(); SFX.play('open');
+        adm.hidden = false; lockPage(true); SFX.play('open');
         adVid.currentTime = 0; var pr = adVid.play(); if (pr && pr.catch) pr.catch(function () {});
         $('.admodal__close', adm).focus();
-        if (typeof track === 'function') track('project-ad', 'Watched project ad: ' + p.name);
+        track('project-ad', 'Watched project ad: ' + p.name);
       });
     });
     $('.admodal__close', adm).addEventListener('click', closeAd);
@@ -66,7 +67,7 @@
     document.addEventListener('keydown', function (e) {
       if (adm.hidden) return;
       if (e.key === 'Escape') closeAd();
-      else if (e.key === 'Tab') { var f = [$('.admodal__close', adm), adVid]; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[1].focus(); } else if (!e.shiftKey && document.activeElement === f[1]) { e.preventDefault(); f[0].focus(); } }
+      else if (e.key === 'Tab') wrapFocus(e, $('.admodal__close', adm), adVid);
     });
   }
 

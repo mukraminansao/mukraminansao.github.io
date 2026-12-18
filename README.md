@@ -130,7 +130,7 @@ After changing it, paste the site link into https://www.linkedin.com/post-inspec
 ## Interface sounds
 
 Interface sounds are **switched off** so the site stays quiet. The sound code is in `src/main/01-sounds.js`:
-to bring it back, change `on = false;` to `on = true;` near the top of that file, then run `node src/build-main.mjs`.
+to bring it back, change `var SOUNDS_ON = false;` to `var SOUNDS_ON = true;` near the top of that file, then run `node src/build-main.mjs`.
 
 ## Contact form
 
